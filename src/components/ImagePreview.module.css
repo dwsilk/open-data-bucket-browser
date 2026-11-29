@@ -1,0 +1,38 @@
+.note {
+  display: flex;
+  gap: var(--base-size-8);
+  align-items: center;
+  margin: 0;
+  color: var(--fgColor-muted);
+  font-size: var(--text-body-size-small);
+}
+
+/*
+ * A checkerboard behind the image, so transparent areas read as transparent.
+ * The frame fits the image, so the checkerboard never shows beside it.
+ */
+.frame {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-medium);
+  background: repeating-conic-gradient(var(--bgColor-muted) 0 25%, var(--bgColor-default) 0 50%) 0
+    0 / 16px 16px;
+  cursor: zoom-in;
+}
+
+/* Kept in the page while loading, so the browser fetches it. */
+.hidden {
+  display: block;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

@@ -37,9 +37,10 @@ bucket, also the ones a web page cannot list, so use it for development only.
    at a time. "About this dataset" opens the registry's full metadata, loaded
    from `public/data/datasets/<slug>.json`. A selected file opens in a panel
    beside the listing. Files under 2 MB are previewed there: JSON as a tree,
-   Markdown rendered, and text files as plain text. An HTML file gets an
-   "Open in new tab" button instead, which opens it from the bucket. The
-   divider resizes the panel.
+   Markdown rendered, and text files as plain text. PNG, JPEG, GIF, WebP,
+   AVIF, SVG, BMP and ICO images show at once up to 10 MB, and after a click
+   above that. An HTML file gets an "Open in new tab" button instead, which
+   opens it from the bucket. The divider resizes the panel.
 
 4. **Bulk download.** Tick files in a folder and download them as one ZIP.
    Leaving the folder clears the selection. The browser fetches each file and

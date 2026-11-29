@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchPreviewText, isHtml, jsonOpenDepth, parseJson, previewKind } from './preview';
+import {
+  fetchPreviewText,
+  IMAGE_AUTO_LIMIT,
+  imageLoadsAtOnce,
+  isHtml,
+  jsonOpenDepth,
+  parseJson,
+  previewKind,
+} from './preview';
 
 describe('previewKind', () => {
   it('previews JSON and Markdown by extension, ignoring case', () => {
@@ -17,6 +25,33 @@ describe('previewKind', () => {
     expect(isHtml('index.html')).toBe(true);
     expect(isHtml('old/PAGE.HTM')).toBe(true);
     expect(isHtml('html/readme.txt')).toBe(false);
+  });
+
+  it('previews the image formats every browser shows, and not TIFF, JPEG 2000 or HEIC', () => {
+    for (const name of [
+      'a.png',
+      'b.JPG',
+      'c.jpeg',
+      'd.gif',
+      'e.webp',
+      'f.avif',
+      'g.svg',
+      'h.bmp',
+      'i.ico',
+    ]) {
+      expect(previewKind(name)).toBe('image');
+    }
+    expect(previewKind('scene.tif')).toBeNull();
+    expect(previewKind('scene.tiff')).toBeNull();
+    expect(previewKind('B04.jp2')).toBeNull();
+    expect(previewKind('photo.heic')).toBeNull();
+  });
+
+  it('loads an image by itself only when its size is known and small enough', () => {
+    expect(imageLoadsAtOnce(2048)).toBe(true);
+    expect(imageLoadsAtOnce(IMAGE_AUTO_LIMIT)).toBe(true);
+    expect(imageLoadsAtOnce(IMAGE_AUTO_LIMIT + 1)).toBe(false);
+    expect(imageLoadsAtOnce(null)).toBe(false);
   });
 
   it('does not preview other files, dotfiles or names without an extension', () => {

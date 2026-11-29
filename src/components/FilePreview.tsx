@@ -17,7 +17,8 @@ const RAW_SHOWN = 20_000;
 
 interface Props {
   url: string;
-  kind: PreviewKind;
+  /** Images are not read as text: ImagePreview shows them. */
+  kind: Exclude<PreviewKind, 'image'>;
 }
 
 /** The file's contents, rendered. The text is untrusted, like registry Markdown. */

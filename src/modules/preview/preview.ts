@@ -1,15 +1,32 @@
 /**
- * Reading a small text file from a bucket to show it in the details panel.
+ * Previewing a file in the details panel: a small text file read from the
+ * bucket, or an image the browser loads itself.
  *
  * The request is the same unsigned GET as a download. A bucket whose CORS
  * configuration lets a page list it nearly always lets the page read its
  * objects too, because CORS rules apply to the whole bucket.
  */
 
-export type PreviewKind = 'json' | 'markdown' | 'text';
+/**
+ * `image` covers the formats every current browser shows in an `<img>`.
+ * HEIC (Safari only), TIFF and JPEG 2000 are left out: most browsers cannot
+ * show them.
+ */
+export type PreviewKind = 'json' | 'markdown' | 'text' | 'image';
 
 /** Files larger than this are not previewed. Parsing and rendering stay quick below it. */
 export const PREVIEW_LIMIT = 2_000_000;
+
+/**
+ * Images up to this size load as soon as they are selected. A larger one, or
+ * one whose size is unknown, waits for a click: an `<img>` downloads the
+ * whole file.
+ */
+export const IMAGE_AUTO_LIMIT = 10_000_000;
+
+export function imageLoadsAtOnce(size: number | null): boolean {
+  return size != null && size <= IMAGE_AUTO_LIMIT;
+}
 
 const KINDS: Record<string, PreviewKind> = {
   json: 'json',
@@ -24,6 +41,15 @@ const KINDS: Record<string, PreviewKind> = {
   yaml: 'text',
   yml: 'text',
   xml: 'text',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  gif: 'image',
+  webp: 'image',
+  avif: 'image',
+  svg: 'image',
+  bmp: 'image',
+  ico: 'image',
 };
 
 /** The file name's extension, lower case, or `''`. A leading dot is not one. */

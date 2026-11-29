@@ -39,9 +39,11 @@ npm run test:e2e
    and that is the only place they appear.
 3. **Registry Markdown and file contents are untrusted.**
    `src/components/Markdown.tsx` renders Markdown without raw HTML, and the
-   JSON preview renders values as text. HTML files are not previewed: they
-   open in a new tab, on the bucket's origin. Do not add `rehype-raw`,
-   `dangerouslySetInnerHTML`, or an `iframe` for file contents.
+   JSON preview renders values as text. Images, SVG included, are shown only
+   through `<img>`, where they cannot run script. HTML files are not
+   previewed: they open in a new tab, on the bucket's origin. Do not add
+   `rehype-raw`, `dangerouslySetInnerHTML`, inline SVG, or an `iframe` for file
+   contents.
 4. **Do not weaken the TypeScript config.** `exactOptionalPropertyTypes` rejects
    a possibly-undefined value passed to an optional prop. Declare the prop
    `?: T | undefined`, or spread it in conditionally. Do not turn the flag off.

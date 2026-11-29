@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@primer/react';
 import { PREVIEW_LIMIT } from '../modules/preview/preview';
@@ -93,8 +93,8 @@ const OBJECTS: Record<string, string> = {
 let pageTwoFailures = 0;
 
 function listing(prefix: string, token: string | null): Response {
-  const file = (key: string) =>
-    `<Contents><Key>${key}</Key><LastModified>2024-01-02T00:00:00.000Z</LastModified><ETag>"x"</ETag><Size>2048</Size></Contents>`;
+  const file = (key: string, size = 2048) =>
+    `<Contents><Key>${key}</Key><LastModified>2024-01-02T00:00:00.000Z</LastModified><ETag>"x"</ETag><Size>${size}</Size></Contents>`;
   // Two pages of five files, joined by a continuation token.
   if (prefix === 'paged/') {
     if (token == null) {
@@ -123,7 +123,9 @@ function listing(prefix: string, token: string | null): Response {
         ? file('scenes/README.txt')
         : prefix === 'big/'
           ? Array.from({ length: 5000 }, (_, i) => file(`big/tile_${i}.tif`)).join('')
-          : '';
+          : prefix === 'nohead/'
+            ? file('nohead/photo.png') + file('nohead/poster.png', 50_000_000)
+            : '';
   return new Response(
     `<ListBucketResult><IsTruncated>false</IsTruncated>${folders}${files}</ListBucketResult>`,
   );
@@ -142,10 +144,24 @@ beforeEach(() => {
       if (url.pathname.endsWith('/data/datasets/example-imagery.json')) {
         return Promise.resolve(Response.json(DETAIL));
       }
+      // Like a bucket whose CORS rules leave out HEAD: the browser hides the answer.
+      if (init?.method === 'HEAD' && url.pathname.startsWith('/nohead/')) {
+        return Promise.reject(new TypeError('Failed to fetch'));
+      }
       if (init?.method === 'HEAD') {
+        // An image named "huge" is past the size that loads by itself; one
+        // named "unsized" comes back with no Content-Length.
+        const length = url.pathname.includes('huge')
+          ? '50000000'
+          : url.pathname.includes('unsized')
+            ? null
+            : '2048';
         return Promise.resolve(
           new Response(null, {
-            headers: { 'content-length': '2048', 'content-type': 'image/tiff' },
+            headers: {
+              'content-type': 'image/tiff',
+              ...(length != null && { 'content-length': length }),
+            },
           }),
         );
       }
@@ -308,6 +324,95 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: 'Page' })).not.toBeInTheDocument();
     expect(container.querySelector('img')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Preview' })).not.toBeInTheDocument();
+  });
+
+  it('shows a small image at once, and links it to the full-size file', async () => {
+    routeStore.set({
+      ...EMPTY_ROUTE,
+      dataset: 'example-imagery',
+      bucket: 'example-cogs',
+      prefix: 'docs/',
+      object: 'docs/map.png',
+    });
+    renderApp();
+
+    const image = await screen.findByRole('img', { name: 'map.png' });
+    const url = 'https://example-cogs.s3.us-west-2.amazonaws.com/docs/map.png';
+    expect(image).toHaveAttribute('src', url);
+    expect(screen.getByText('Loading image…')).toBeInTheDocument();
+    fireEvent.load(image);
+    expect(screen.queryByText('Loading image…')).not.toBeInTheDocument();
+    expect(image.closest('a')).toHaveAttribute('href', url);
+    expect(image.closest('a')).toHaveAttribute('target', '_blank');
+  });
+
+  it('waits for a click before loading a large image or one of unknown size', async () => {
+    const user = userEvent.setup();
+    routeStore.set({
+      ...EMPTY_ROUTE,
+      dataset: 'example-imagery',
+      bucket: 'example-cogs',
+      prefix: 'docs/',
+      object: 'docs/huge.jpg',
+    });
+    renderApp();
+
+    const load = await screen.findByRole('button', { name: 'Load preview (50.0 MB)' });
+    expect(screen.queryByText(/larger than/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'huge.jpg' })).not.toBeInTheDocument();
+    await user.click(load);
+    expect(screen.getByRole('img', { name: 'huge.jpg' })).toBeInTheDocument();
+
+    // A new file starts over: its preview is not requested yet.
+    act(() => routeStore.set({ ...routeStore.get(), object: 'docs/unsized.png' }));
+    expect(
+      await screen.findByRole('button', { name: 'Load preview (Unknown)' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/larger than/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'unsized.png' })).not.toBeInTheDocument();
+  });
+
+  it('takes a file’s size and date from the listing when the bucket refuses HEAD', async () => {
+    const user = userEvent.setup();
+    routeStore.set({
+      ...EMPTY_ROUTE,
+      dataset: 'example-imagery',
+      bucket: 'example-cogs',
+      prefix: 'nohead/',
+      object: 'nohead/photo.png',
+    });
+    renderApp();
+
+    // Small by the listing, so it loads at once rather than asking.
+    expect(await screen.findByRole('img', { name: 'photo.png' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Load preview/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    const details = within(screen.getByRole('complementary', { name: 'File' }));
+    expect(details.getByText('2.05 KB')).toBeInTheDocument();
+    expect(details.getByText('Unknown')).toBeInTheDocument(); // the type: only HEAD gives it
+    expect(details.queryByText('…')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    act(() => routeStore.set({ ...routeStore.get(), object: 'nohead/poster.png' }));
+    expect(
+      await screen.findByRole('button', { name: 'Load preview (50.0 MB)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('explains an image that fails to load', async () => {
+    routeStore.set({
+      ...EMPTY_ROUTE,
+      dataset: 'example-imagery',
+      bucket: 'example-cogs',
+      prefix: 'docs/',
+      object: 'docs/broken.webp',
+    });
+    renderApp();
+
+    fireEvent.error(await screen.findByRole('img', { name: 'broken.webp' }));
+    expect(screen.getByText(/This image can’t be shown here/)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'broken.webp' })).not.toBeInTheDocument();
   });
 
   it('explains a file that is not valid JSON, and one too large to preview', async () => {

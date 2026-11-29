@@ -26,6 +26,7 @@ import {
   selectionStore,
   setSelected,
 } from '../state/selection';
+import { EMPTY_LISTED, listedStore } from '../state/listed';
 import { useStore } from '../state/useStore';
 import { AccessLabel } from './AccessLabel';
 import { CopyButton } from './CopyButton';
@@ -149,6 +150,11 @@ function Listing({
   // welcome page, drops the selection. Opening a file does not leave it.
   useEffect(() => () => clearSelection(), [scope]);
   const listing = useListing({ bucket, region, prefix: route.prefix });
+  // The file panel reads a selected file's size and date from here.
+  useEffect(() => {
+    listedStore.set({ bucket, objects: listing.objects });
+    return () => listedStore.set(EMPTY_LISTED);
+  }, [bucket, listing.objects]);
   const folder = folderOf(route.prefix);
   // Older links narrow the listing with a prefix that does not end in `/`.
   // S3 does that on the server; the box below can only search what is loaded.
