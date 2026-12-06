@@ -42,7 +42,7 @@
   "dependencies": {
     "@primer/octicons-react": "^19.42.0",
     "@primer/primitives": "^11.10.0",
-    "@primer/react": "^38.45.0",
+    "@primer/react": "^38.46.0",
     "@tanstack/react-virtual": "^3.14.26",
     "client-zip": "^2.5.1",
     "react": "^19.3.1",
